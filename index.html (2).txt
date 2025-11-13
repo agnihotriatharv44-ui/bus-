@@ -1,0 +1,1658 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Track My Bus</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script type="module" src="https://unpkg.com/ionicons@5.5.2/dist/ionicons/ionicons.esm.js"></script>
+    <script nomodule src="https://unpkg.com/ionicons@5.5.2/dist/ionicons/ionicons.js"></script>
+    <style>
+        /* Use the Inter font family */
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+
+        /* --- Custom Nav Link Styles --- */
+        .nav-link {
+            padding: 0.5rem 0.75rem; /* 8px 12px */
+            border-radius: 0.375rem; /* 6px */
+            transition: all 0.2s;
+        }
+
+        .nav-link.active-link {
+            font-weight: 600;
+            color: #4f46e5; /* indigo-600 */
+        }
+        
+        /* --- Custom styles for the map --- */
+        
+        .map-container {
+            position: relative;
+            width: 100%;
+            height: 550px; 
+            background-color: #f3f4f6; /* Lighter background */
+            border-radius: 0.75rem;
+            overflow: hidden;
+            border: 2px solid #d1d5db;
+        }
+
+        /* Simple representation of "roads" */
+        .road {
+            position: absolute;
+            background-color: #d1d5db; /* Lighter roads */
+            z-index: 1;
+        }
+
+        .road-1 { /* Vertical left */
+            width: 6px; 
+            height: 100%;
+            left: 20%;
+        }
+        
+        .road-3 { /* Vertical right */
+            width: 6px; 
+            height: 100%;
+            left: 75%;
+        }
+
+        .road-4 { /* Diagonal */
+            width: 5px;
+            height: 150%; 
+            left: 47.5%;
+            top: -25%;
+            transform: rotate(30deg); 
+            z-index: 1;
+            opacity: 0.8;
+        }
+
+        .road-5 { /* Horizontal mid */
+            width: 100%;
+            height: 4px;
+            top: 65%;
+            opacity: 0.6;
+        }
+        .road-6 { /* Vertical far left */
+            width: 4px;
+            height: 100%;
+            left: 10%;
+            opacity: 0.6;
+        }
+        .road-7 { /* Vertical mid-right */
+            width: 4px;
+            height: 100%;
+            left: 90%;
+            opacity: 0.6;
+        }
+        .road-8 { /* Horizontal bottom */
+            width: 100%;
+            height: 4px;
+            top: 85%;
+            opacity: 0.6;
+        }
+         .road-9 { /* Horizontal top */
+            width: 100%;
+            height: 5px; 
+            top: 20%;
+            opacity: 0.8;
+        }
+         .road-10 { /* Vertical mid-left */
+            width: 4px;
+            height: 100%;
+            left: 35%;
+            opacity: 0.6;
+        }
+        /* --- End road styles --- */
+
+
+        /* --- SVG Route Styles --- */
+        .map-svg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 3; /* Above roads and labels */
+        }
+
+        .svg-route-line {
+            fill: none;
+            stroke: #3b82f6;
+            stroke-width: 10px; /* Thinner line */
+            stroke-linecap: round; /* Rounded ends */
+            stroke-linejoin: round; /* Rounded corners */
+            filter: drop-shadow(0 0 4px #3b82f6) drop-shadow(0 0 8px #3b82f6);
+            transition: d 0.7s cubic-bezier(0.68, -0.55, 0.27, 1.55);
+        }
+
+        .svg-stop-dot {
+            fill: #60a5fa;
+            stroke: white;
+            stroke-width: 2px;
+            cursor: pointer;
+            transition: r 0.2s ease, cx 0.7s cubic-bezier(0.68, -0.55, 0.27, 1.55), cy 0.7s cubic-bezier(0.68, -0.55, 0.27, 1.55);
+        }
+        .svg-stop-dot:hover {
+            r: 9; /* Enlarge circle on hover */
+        }
+
+        .svg-bus-icon {
+            fill: #4f46e5;
+            /* JS will handle smoothing */
+        }
+
+        .svg-map-marker {
+            stroke: white;
+            stroke-width: 2px;
+            transition: fill 0.5s ease, cx 0.7s cubic-bezier(0.68, -0.55, 0.27, 1.55), cy 0.7s cubic-bezier(0.68, -0.55, 0.27, 1.55);
+        }
+        .svg-start-marker {
+            fill: #ef4444; /* Red */
+        }
+        .svg-end-marker {
+            fill: #22c55e; /* Green */
+        }
+        /* --- End SVG Route Styles --- */
+        
+        /* --- Styles for map decorations --- */
+        .map-label {
+            position: absolute;
+            font-size: 10px;
+            font-weight: 500;
+            color: #374151; /* Darker gray text */
+            z-index: 2; /* Below route */
+        }
+        
+        .poi-label {
+            position: absolute;
+            font-size: 11px;
+            font-weight: 600;
+            color: #059669; /* Green for market */
+            z-index: 2; /* Below route */
+        }
+        
+        .scenery-block {
+            position: absolute;
+            z-index: 0; /* Behind everything */
+            opacity: 0.6;
+        }
+        /* --- End of New Styles --- */
+
+        /* --- Modal Styles --- */
+        .modal {
+            transition: opacity 0.3s ease;
+        }
+        .modal.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+        .modal:not(.hidden) {
+            opacity: 1;
+            pointer-events: all;
+        }
+
+
+        /* --- AI Assistant Chat Styles --- */
+        .chat-log {
+            height: 250px;
+            overflow-y: auto;
+        }
+        .chat-message {
+            max-width: 80%;
+        }
+        .chat-message.user {
+            align-self: flex-end;
+            background-color: #4f46e5; /* Indigo */
+            color: white;
+        }
+        .chat-message.model {
+            align-self: flex-start;
+            background-color: #e5e7eb; /* Gray */
+            color: #1f2937;
+        }
+        .chat-message p {
+            margin: 0;
+        }
+
+        /* --- Simple Loading Spinner --- */
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #4f46e5;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* --- Scroll Animation --- */
+        .fade-in-on-scroll {
+            opacity: 0;
+            transform: translateY(30px); 
+            transition: opacity 0.6s ease-out, transform 0.6s ease-out;
+        }
+
+        .fade-in-on-scroll.is-visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        /* End Scroll Animation */
+
+        /* NEW: Highlight animation for scrolling to a bus */
+        @keyframes highlight-bus {
+            0% {
+                background-color: #ffffff;
+                box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            }
+            50% {
+                background-color: #eef2ff; /* indigo-50 */
+                box-shadow: 0 20px 25px -5px rgba(79, 70, 229, 0.2), 0 10px 10px -5px rgba(79, 70, 229, 0.1);
+                transform: scale(1.02);
+            }
+            100% {
+                background-color: #ffffff;
+                box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            }
+        }
+
+        .highlight-scroll {
+            animation: highlight-bus 1.5s ease-in-out;
+        }
+
+        /* NEW: Mobile Menu Styles */
+        .mobile-menu {
+            transition: all 0.3s ease-out;
+            max-height: 0;
+            overflow: hidden;
+        }
+
+        .mobile-menu.open {
+            max-height: 500px; /* arbitrary large number */
+            padding-top: 0.5rem;
+            padding-bottom: 0.5rem;
+        }
+
+    </style>
+</head>
+
+<body class="bg-gray-100 text-gray-900">
+
+    <nav class="bg-white shadow-md sticky top-0 z-50">
+        <div class="container mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <a href="#" class="flex items-center space-x-2 nav-link" data-page="home">
+                    <svg class="w-8 h-8 text-indigo-600" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M18.9 7.32h-1.4V5.51C17.5 4.12 16.38 3 15 3H9c-1.38 0-2.5 1.12-2.5 2.51v1.81H5.1c-1.05 0-1.9.85-1.9 1.9v8.28c0 .65.33 1.21.84 1.53.51.32 1.12.36 1.67.12.12-.05.24-.12.35-.2l1.68-1.12c.4-.27.88-.43 1.38-.43h5.96c.5 0 .98.16 1.38.43l1.68 1.12c.11.08.23.15.35.2.55.24 1.16.2 1.67-.12.51-.32.84-.88.84-1.53V9.22c0-1.05-.85-1.9-1.9-1.9Zm-9.9-1.81c0-.83.67-1.5 1.5-1.5H15c.83 0 1.5.67 1.5 1.5v1.81H9V5.51ZM6 13.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5S6.83 13.5 6 13.5Zm12 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5S18.83 13.5 18 13.5Z" />
+                    </svg>
+                    <span class="text-2xl font-bold text-gray-800">Track My Bus</span>
+                </a>
+                
+                <!-- MODIFIED: Added Reviews Link -->
+                <div class="hidden md:flex space-x-2"> 
+                    <a href="#" class="nav-link text-gray-600 hover:text-indigo-600 font-medium" data-page="home">Home</a>
+                    <a href="#" class="nav-link text-gray-600 hover:text-indigo-600 font-medium" data-page="info">Bus & Driver Info</a>
+                    <a href="#" class="nav-link text-gray-600 hover:text-indigo-600 font-medium" data-page="tracker">Live Tracker</a>
+                    <a href="#" class="nav-link text-gray-600 hover:text-indigo-600 font-medium" data-page="contact">Contact Us</a>
+                    <a href="#" class="nav-link text-gray-600 hover:text-indigo-600 font-medium" data-page="reviews">Reviews</a>
+                </div>
+
+                <!-- NEW: Hamburger Menu Button -->
+                <div class="md:hidden flex items-center">
+                    <button id="mobile-menu-button" onclick="toggleMobileMenu()" class="text-gray-600 hover:text-indigo-600 p-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <ion-icon name="menu-outline" class="text-3xl"></ion-icon>
+                    </button>
+                </div>
+            </div>
+
+            <!-- NEW: Mobile Menu -->
+            <div id="mobile-menu" class="mobile-menu md:hidden bg-white shadow-md">
+                <a href="#" class="block nav-link text-gray-600 hover:text-indigo-600 font-medium px-4" data-page="home">Home</a>
+                <a href="#" class="block nav-link text-gray-600 hover:text-indigo-600 font-medium px-4" data-page="info">Bus & Driver Info</a>
+                <a href="#" class="nav-link block text-gray-600 hover:text-indigo-600 font-medium px-4" data-page="tracker">Live Tracker</a>
+                <a href="#" class="nav-link block text-gray-600 hover:text-indigo-600 font-medium px-4" data-page="contact">Contact Us</a>
+                <a href="#" class="nav-link block text-gray-600 hover:text-indigo-600 font-medium px-4" data-page="reviews">Reviews</a>
+            </div>
+        </div>
+    </nav>
+
+    <main id="content" class="container mx-auto p-4 sm:p-6 lg:p-8">
+        </main>
+
+    <footer class="bg-gray-800 text-gray-300 p-6 mt-8">
+        <div class="container mx-auto text-center">
+            <p>&copy; 2025 Track My Bus. All rights reserved.</p>
+            <p class="text-sm text-gray-400 mt-2">Your reliable guide to rural transport.</p>
+        </div>
+    </footer>
+
+    <div id="loading-modal" class="modal fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 hidden" onclick="closeModal('loading-modal')">
+        <div class="bg-white rounded-lg p-8 shadow-xl flex flex-col items-center">
+            <div class="spinner"></div>
+            <p id="loading-modal-text" class="mt-4 text-lg font-medium text-gray-700">Loading...</p>
+        </div>
+    </div>
+
+    <div id="assistant-modal" class="modal fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 hidden" onclick="closeModal('assistant-modal')">
+        <div class="bg-white rounded-lg shadow-xl w-11/12 md:max-w-lg mx-auto" onclick="event.stopPropagation()">
+            <div class="flex justify-between items-center p-4 border-b">
+                <h3 class="text-2xl font-semibold text-indigo-600">✨ Route Assistant</h3>
+                <button onclick="closeModal('assistant-modal')" class="text-gray-400 hover:text-gray-600">
+                    <ion-icon name="close-circle-outline" class="text-3xl"></ion-icon>
+                </button>
+            </div>
+            <div class="p-4">
+                <div id="chat-log" class="chat-log bg-gray-50 border rounded-lg p-3 mb-4 flex flex-col space-y-3">
+                    </div>
+                <div class="flex space-x-2">
+                    <input type="text" id="chat-input" class="flex-1 p-3 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500" placeholder="Ask about this route...">
+                    <button id="chat-send-btn" class="bg-indigo-600 text-white font-bold py-3 px-5 rounded-lg shadow-lg hover:bg-indigo-700 transition duration-300">
+                        Send
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="stop-explorer-modal" class="modal fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 hidden" onclick="closeModal('stop-explorer-modal')">
+        <div class="bg-white rounded-lg shadow-xl w-11/12 md:max-w-lg mx-auto" onclick="event.stopPropagation()">
+            <div class="flex justify-between items-center p-4 border-b">
+                <h3 id="stop-explorer-title" class="text-2xl font-semibold text-indigo-600">✨ Stop Explorer</h3>
+                <button onclick="closeModal('stop-explorer-modal')" class="text-gray-400 hover:text-gray-600">
+                    <ion-icon name="close-circle-outline" class="text-3xl"></ion-icon>
+                </button>
+            </div>
+            <div id="stop-explorer-content" class="p-6">
+                </div>
+        </div>
+    </div>
+
+    <div id="message-modal" class="modal fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 hidden" onclick="closeModal('message-modal')">
+        <div class="bg-white rounded-lg shadow-xl w-11/12 md:max-w-md mx-auto" onclick="event.stopPropagation()">
+            <div class="flex justify-between items-center p-4 border-b">
+                <h3 id="message-modal-title" class="text-2xl font-semibold text-indigo-600">Message</h3>
+                <button onclick="closeModal('message-modal')" class="text-gray-400 hover:text-gray-600">
+                    <ion-icon name="close-circle-outline" class="text-3xl"></ion-icon>
+                </button>
+            </div>
+            <div class="p-6">
+                <p id="message-modal-text" class="text-lg text-gray-700">This is the message.</p>
+                <button onclick="closeModal('message-modal')" class="w-full mt-6 bg-indigo-600 text-white font-bold py-3 px-4 rounded-lg shadow-lg hover:bg-indigo-700 transition duration-300 text-lg">
+                    Continue
+                </button>
+            </div>
+        </div>
+    </div>
+
+
+    <script>
+        // --- Mock Data ---
+        const stopsData = [
+            "Select Starting Point", "Rampur Village", "Shivpur Crossroads", "Nadi kinara", "Old Market", "Junction"
+        ];
+        
+        const destinationData = [
+            "Select Ending Point", "Rampur Village", "Shivpur Crossroads", "Nadi kinara", "Old Market", "Junction", "City Bus Stand"
+        ];
+        
+        const busRoutes = [
+            {
+                routeId: "R01",
+                routeName: "Rampur to City Stand",
+                status: "Online",
+                // MODIFIED: Simplified journey
+                journey: ['routeA', 'routeB'], // Z -> L
+                busNumber: "MH-12-3456",
+                driver: {
+                    name: "Suresh Patil",
+                    phone: "98XXXXXX01",
+                    experience: "8 years",
+                    img: "https://placehold.co/100x100/EBF4FF/767676?text=Driver"
+                },
+                conductor: {
+                    name: "Ramesh Pawar",
+                    phone: "98XXXXXX02",
+                    img: "https://placehold.co/100x100/EBF4FF/767676?text=Conductor"
+                },
+                stops: ["Rampur Village", "Shivpur Crossroads", "Old Market", "City Bus Stand"],
+                schedule: "Starts 8:00 AM from Rampur. Returns 5:00 PM from City."
+            },
+            {
+                routeId: "R02",
+                routeName: "Shivpur Loop",
+                status: "Online",
+                journey: ['routeB', 'routeC'], // L -> U
+                busNumber: "MH-14-7890",
+                driver: {
+                    name: "Vikas More",
+                    phone: "98XXXXXX03",
+                    experience: "5 years",
+                    img: "https://placehold.co/100x100/EBF4FF/767676?text=Driver"
+                },
+                conductor: {
+                    name: "Anil Kadam",
+                    phone: "98XXXXXX04",
+                    img: "https://placehold.co/100x100/EBF4FF/767676?text=Conductor"
+                },
+                stops: ["Shivpur Crossroads", "Nadi kinara", "Junction", "Shivpur Crossroads"],
+                schedule: "Hourly loop service from 9:00 AM to 6:00 PM."
+            },
+            {
+                routeId: "R03",
+                routeName: "Junction to Old Market",
+                status: "Offline",
+                journey: ['routeA', 'routeB'],
+                busNumber: "MH-12-5511",
+                driver: {
+                    name: "Kishor Mane",
+                    phone: "98XXXXXX05",
+                    experience: "12 years",
+                    img: "https://placehold.co/100x100/EBF4FF/767676?text=Driver"
+                },
+                conductor: {
+                    name: "Manoj Desai",
+                    phone: "98XXXXXX06",
+                    img: "https://placehold.co/100x100/EBF4FF/767676?text=Conductor"
+                },
+                stops: ["Junction", "Rampur Village", "Old Market"],
+                schedule: "Two trips daily at 10:00 AM and 3:00 PM."
+            },
+            {
+                routeId: "R04",
+                routeName: "Nadi kinara to City Stand",
+                status: "Online",
+                journey: ['routeC', 'routeA'], // U -> Z
+                busNumber: "MH-15-1234",
+                driver: {
+                    name: "Gopal Varma",
+                    phone: "98XXXXXX07",
+                    experience: "3 years",
+                    img: "https://placehold.co/100x100/EBF4FF/767676?text=Driver"
+                },
+                conductor: {
+                    name: "Sunil Shinde",
+                    phone: "98XXXXXX08",
+                    img: "https://placehold.co/100x100/EBF4FF/767676?text=Conductor"
+                },
+                stops: ["Nadi kinara", "Junction", "City Bus Stand"],
+                schedule: "Four trips daily, starting 9:00 AM."
+            },
+            {
+                routeId: "R06",
+                routeName: "City Stand Express",
+                status: "Offline",
+                journey: ['routeA', 'routeB'],
+                busNumber: "MH-14-5050",
+                driver: {
+                    name: "Amit Kumar",
+                    phone: "98XXXXXX11",
+                    experience: "6 years",
+                    img: "https://placehold.co/100x100/EBF4FF/767676?text=Driver"
+                },
+                conductor: {
+                    name: "Sanjay Mishra",
+                    phone: "98XXXXXX12",
+                    img: "https://placehold.co/100x100/EBF4FF/767676?text=Conductor"
+                },
+                stops: ["Rampur Village", "City Bus Stand"],
+                schedule: "Non-stop service. 7:00 AM and 6:00 PM."
+            },
+            {
+                routeId: "R05",
+                routeName: "Village Hopper",
+                status: "Online",
+                journey: ['routeA', 'routeC'], // Z -> U
+                busNumber: "MH-12-9988",
+                driver: {
+                    name: "Ravi Gaikwad",
+                    phone: "98XXXXXX09",
+                    experience: "10 years",
+                    img: "https://placehold.co/100x100/EBF4FF/767676?text=Driver"
+                },
+                conductor: {
+                    name: "Prakash Jadhav",
+                    phone: "98XXXXXX10",
+                    img: "https://placehold.co/100x100/EBF4FF/767676?text=Conductor"
+                },
+                stops: ["Rampur Village", "Shivpur Crossroads", "Nadi kinara"],
+                schedule: "Connects small villages. Runs every 2 hours."
+            },
+            {
+                routeId: "R07",
+                routeName: "Market & Junction Shuttle",
+                status: "Online",
+                journey: ['routeB', 'routeA'], // L -> Z
+                busNumber: "MH-12-1122",
+                driver: {
+                    name: "Deepak Patil",
+                    phone: "98XXXXXX13",
+                    experience: "4 years",
+                    img: "https://placehold.co/100x100/EBF4FF/767676?text=Driver"
+                },
+                conductor: {
+                    name: "Vinod Singh",
+                    phone: "98XXXXXX14",
+                    img: "https://placehold.co/100x100/EBF4FF/767676?text=Conductor"
+                },
+                stops: ["Old Market", "Junction"],
+                schedule: "Shuttle service every 30 minutes."
+            }
+        ];
+
+        // --- NEW: Mock Data for Reviews ---
+        const reviewsData = [
+            {
+                name: "Mudasir",
+                role: "Passenger",
+                image: "https://placehold.co/100x100/e2e8f0/4a5568?text=M",
+                review: "These buses run on time now. I finally reach my office on time! The exact timings feature is a lifesaver. No more guessing or waiting endlessly at the bus stop. Track Your Bus has made my daily commute stress-free and reliable."
+            },
+            {
+                name: "Shashank",
+                role: "Driver",
+                image: "https://placehold.co/100x100/e2e8f0/4a5568?text=S",
+                review: "I've been using the driver features for 5 months now—my earnings have doubled! The real-time tracking and route optimization have made a huge difference in my earnings and customer satisfaction."
+            },
+            {
+                name: "Lakshmi",
+                role: "Passenger",
+                image: "https://placehold.co/100x100/e2e8f0/4a5568?text=L",
+                review: "I honestly never thought these buses could become this clean. The hygiene tracker feature is amazing! It's so refreshing to travel in a bus that's actually clean and well-maintained. Thank you!"
+            },
+            {
+                name: "Ramesh",
+                role: "Shopkeeper",
+                image: "https://placehold.co/100x100/e2e8f0/4a5568?text=R",
+                review: "My customers from nearby villages can finally plan their visit. They know when the bus will arrive, so they spend more time shopping and less time waiting. This app has helped my business."
+            },
+            {
+                name: "Priya",
+                role: "Student",
+                image: "https://placehold.co/100x100/e2e8f0/4a5568?text=P",
+                review: "I use this app every day to get to college. I used to miss my first class, but now I can see exactly where the bus is. It's safe and so useful for students like me."
+            },
+            {
+                name: "Mr. Gupta",
+                role: "Grandparent",
+                image: "https://placehold.co/100x100/e2e8f0/4a5568?text=G",
+                review: "I can finally visit my grandchildren in the next village without worrying. I just open the app and see when the next bus is. It is very easy to use, even for me."
+            },
+            {
+                name: "Sunita",
+                role: "Working Professional",
+                image: "https://placehold.co/100x100/e2e8f0/4a5568?text=S",
+                review: "The live tracking is incredibly accurate. I've saved so much time in the mornings. I can leave my house exactly when I need to, instead of waiting 20 minutes at the stop. A must-have app."
+            },
+            {
+                name: "Vijay",
+                role: "Driver",
+                image: "https://placehold.co/100x100/e2e8f0/4a5568?text=V",
+                review: "My route management is so much easier now. I get updates on traffic and can see my schedule clearly. The passengers seem happier too because they know where I am."
+            },
+            {
+                name: "Aarav",
+                role: "Tourist",
+                image: "https://placehold.co/100x100/e2e8f0/4a5568?text=A",
+                review: "Exploring the villages was difficult before. This app showed me all the local routes and I could travel with confidence. I didn't feel lost even once. Great for rural tourism!"
+            },
+            {
+                name: "Fatima",
+                role: "Farmer",
+                image: "https://placehold.co/100x100/e2e8f0/4a5568?text=F",
+                review: "Taking my produce to the city market is no longer a guessing game. I know exactly when the bus will arrive at my village stop. It has made my life much less stressful."
+            },
+            {
+                name: "David",
+                role: "Health Worker",
+                image: "https://placehold.co/100x100/e2e8f0/4a5568?text=D",
+                review: "I use the bus service to visit patients in different villages. This app is essential for my work. I can plan my day perfectly and see more patients. Thank you."
+            }
+        ];
+
+        // --- Page Templates ---
+
+        const homePage = `
+            <div class="bg-white rounded-lg shadow-xl overflow-hidden fade-in-on-scroll">
+                <div class="p-6 md:p-10">
+                    <h1 class="text-3xl md:text-5xl font-bold text-indigo-600 text-center mb-2">
+                        Connecting India
+                    </h1>
+                    <p class="text-xl text-indigo-500 text-center font-medium mb-8">
+                        Real-time tracking for the real India.
+                    </p>
+                    <p class="text-lg text-gray-700 text-center max-w-3xl mx-auto mb-10">
+                        Our mission is to bridge the gap between rural villages and urban centers. 
+                        We provide reliable, real-time information about bus routes, schedules, and live locations, 
+                        so you never have to guess when your bus will arrive.
+                    </p>
+
+                    <div class="bg-gray-50 p-6 rounded-lg border border-gray-200 max-w-2xl mx-auto">
+                        <h2 class="text-2xl font-semibold text-center text-gray-800 mb-6">Find Your Bus</h2>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                            <div>
+                                <label for="from-stop" class="block text-sm font-medium text-gray-700 mb-1">Starting Point</label>
+                                <select id="from-stop" class="w-full p-3 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500">
+                                    ${stopsData.map(stop => `<option value="${stop}">${stop}</option>`).join('')}
+                                </select>
+                            </div>
+                            
+                            <div>
+                                <label for="to-stop" class="block text-sm font-medium text-gray-700 mb-1">Ending Point</label>
+                                <select id="to-stop" class="w-full p-3 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500">
+                                    ${destinationData.map(stop => `<option value="${stop}">${stop}</option>`).join('')}
+                                </select>
+                            </div>
+                        </div>
+                        <button class="w-full bg-indigo-600 text-white font-bold py-3 px-4 rounded-lg shadow-lg hover:bg-indigo-700 transition duration-300 text-lg" onclick="findBus()">
+                            Search
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-12 grid md:grid-cols-3 gap-8">
+                <div class="bg-white p-6 rounded-lg shadow-lg fade-in-on-scroll">
+                    <div class="flex items-center justify-center h-12 w-12 rounded-full bg-indigo-100 text-indigo-600 mb-4">
+                        <ion-icon name="map-outline" class="text-2xl"></ion-icon>
+                    </div>
+                    <h3 class="text-xl font-semibold mb-2">Live Tracking</h3>
+                    <p class="text-gray-600">See exactly where your bus is on the map in real-time. No more waiting and wondering.</p>
+                </div>
+                <div class="bg-white p-6 rounded-lg shadow-lg fade-in-on-scroll">
+                    <div class="flex items-center justify-center h-12 w-12 rounded-full bg-indigo-100 text-indigo-600 mb-4">
+                        <ion-icon name="people-outline" class="text-2xl"></ion-icon>
+                    </div>
+                    <h3 class="text-xl font-semibold mb-2">Driver & Conductor Info</h3>
+                    <p class="text-gray-600">Know your bus staff. Access contact information and details for a safer journey.</p>
+                </div>
+                <div class="bg-white p-6 rounded-lg shadow-lg fade-in-on-scroll">
+                    <div class="flex items-center justify-center h-12 w-12 rounded-full bg-indigo-100 text-indigo-600 mb-4">
+                        <ion-icon name="calendar-outline" class="text-2xl"></ion-icon>
+                    </div>
+                    <h3 class="text-xl font-semibold mb-2">Reliable Schedules</h3>
+                    <p class="text-gray-600">View up-to-date route maps, stop lists, and bus timings for all registered services.</p>
+                </div>
+            </div>
+        `;
+
+        const infoPage = `
+            <h1 class="text-3xl font-bold text-gray-800 mb-6">Bus & Driver Information</h1>
+            <p class="text-lg text-gray-600 mb-8">
+                Here is a complete directory of all buses, routes, and staff operating on our network.
+            </p>
+            <div class="space-y-6">
+                ${busRoutes.map(bus => `
+                    <!-- MODIFIED: Added a unique ID for each bus card -->
+                    <div id="bus-card-${bus.routeId}" class="bg-white rounded-lg shadow-lg overflow-hidden border border-gray-200 fade-in-on-scroll">
+                        <div class="p-5">
+                            <div class="flex justify-between items-start">
+                                <div>
+                                    <h2 class="text-2xl font-semibold text-indigo-600">${bus.routeName}</h2>
+                                    <p class="text-gray-500 font-medium mb-4">Bus No: ${bus.busNumber}</p>
+                                </div>
+                                <button onclick="openRouteAssistant('${bus.routeId}')" class="flex-shrink-0 bg-indigo-100 text-indigo-700 font-medium py-2 px-3 rounded-lg hover:bg-indigo-200 transition duration-200 text-sm">
+                                    ✨ Route Assistant
+                                </button>
+                            </div>
+                            
+                            <div class="mb-4">
+                                <h3 class="text-lg font-semibold text-gray-700 mb-2">Route & Schedule</h3>
+                                <p class="text-gray-600"><strong>Stops:</strong> ${bus.stops.join(' &rarr; ')}</p>
+                                <div class="flex items-center">
+                                    <p class="text-gray-600"><strong>Timings:</strong> ${bus.schedule}</p>
+                                    <button onclick="readScheduleAloud('${bus.routeId}')" class="ml-3 text-indigo-600 hover:text-indigo-800" title="Read schedule aloud">
+                                        <ion-icon name="volume-high-outline" class="text-2xl"></ion-icon>
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div class="flex items-center bg-gray-50 p-4 rounded-lg border">
+                                    <img src="${bus.driver.img}" alt="Driver" class="w-16 h-16 rounded-full mr-4 border-2 border-gray-300" onerror="this.src='https://placehold.co/100x100/EBF4FF/767676?text=Driver'">
+                                    <div>
+                                        <h4 class="font-semibold text-gray-800">${bus.driver.name} (Driver)</h4>
+                                        <p class="text-sm text-gray-600">Experience: ${bus.driver.experience}</p>
+                                        <p class="text-sm text-gray-600">Phone: ${bus.driver.phone}</p>
+                                    </div>
+                                </div>
+                                <div class="flex items-center bg-gray-50 p-4 rounded-lg border">
+                                    <img src="${bus.conductor.img}" alt="Conductor" class="w-16 h-16 rounded-full mr-4 border-2 border-gray-300" onerror="this.src='https://placehold.co/100x100/EBF4FF/767676?text=Conductor'">
+                                    <div>
+                                        <h4 class="font-semibold text-gray-800">${bus.conductor.name} (Conductor)</h4>
+                                        <p class="text-sm text-gray-600">Phone: ${bus.conductor.phone}</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `).join('')}
+            </div>
+        `;
+
+        const trackerPage = `
+            <div id="route-list-view">
+                <h1 id="tracker-page-title" class="text-3xl font-bold text-gray-800 mb-6">All Bus Routes</h1>
+                <div id="bus-card-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <!-- Bus cards will be injected here -->
+                </div>
+            </div>
+
+            <div id="live-map-view" class="hidden">
+                <div class="flex justify-between items-center mb-4">
+                    <h1 id="live-map-title" class="text-3xl font-bold text-gray-800">Live Bus Tracker</h1>
+                    <button onclick="loadPage('tracker')" class="bg-indigo-600 text-white font-medium py-2 px-4 rounded-lg hover:bg-indigo-700">
+                        &larr; Back to All Routes
+                    </button>
+                </div>
+                
+                <div class="bg-white rounded-lg shadow-xl p-6">
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+                        <div class="bg-gray-50 p-4 rounded-lg border border-gray-200 text-center">
+                            <p class="text-sm font-medium text-gray-500">Current Speed</p>
+                            <p id="speed" class="text-3xl font-bold text-indigo-600">...</p>
+                            <p class="text-sm text-gray-500">km/h</p>
+                        </div>
+                        <div class="bg-gray-50 p-4 rounded-lg border border-gray-200 text-center">
+                            <p class="text-sm font-medium text-gray-500">Next Stop</p>
+                            <p id="next-stop" class="text-3xl font-bold text-indigo-600">...</p>
+                            <p id="next-stop-label" class="text-sm text-gray-500">&nbsp;</p>
+                        </div>
+                        <div class="bg-gray-50 p-4 rounded-lg border border-gray-200 text-center">
+                            <p class="text-sm font-medium text-gray-500">ETA to Next Stop</p>
+                            <p id="eta" class="text-3xl font-bold text-indigo-600">...</p>
+                            <p id="eta-label" class="text-sm text-gray-500">minutes</p>
+                        </div>
+                        <div class="bg-gray-50 p-4 rounded-lg border border-gray-200 text-center">
+                            <p class="text-sm font-medium text-gray-500">Status</p>
+                            <p id="status" class="text-3xl font-bold text-green-500">...</p>
+                            <p id="status-label" class="text-sm text-gray-500">&nbsp;</P>
+                        </div>
+                    </div>
+
+                    <div class="map-container">
+                        <!-- Scenery and labels -->
+                        <div class="scenery-block" style="background-color: #a5f3fc; left: 60%; top: 10%; width: 30%; height: 25%;"></div> <!-- Water/River -->
+                        <div class="scenery-block" style="background-color: #d9f99d; left: 5%; top: 60%; width: 20%; height: 30%;"></div> <!-- Field -->
+                        <div class="scenery-block" style="background-color: #dcfce7; left: 25%; top: 0%; width: 10%; height: 30%;"></div> <!-- Field -->
+
+                        <div class="map-label" style="left: 45%; top: 37%; transform: rotate(-5deg); z-index: 3;">State Highway 42</div>
+                        <div class="map-label" style="left: 21%; top: 10%; transform: rotate(90deg); z-index: 3;">Canal Rd</div>
+                        <div class="map-label" style="left: 15%; top: 60%; transform: rotate(90deg); z-index: 3;">Village Rd</div>
+                        <div class="poi-label" style="left: 30%; top: 20%; color: #be185d; z-index: 3;">District Hospital</div>
+                        <div class="poi-label" style="left: 65%; top: 65%; color: #059669; z-index: 3;">Old Market Area</div>
+
+                        <!-- Roads -->
+                        <div class="road road-1"></div>
+                        <div class="road road-3"></div>
+                        <div class="road road-4"></div>
+                        <!-- NEW ROADS -->
+                        <div class="road road-5"></div>
+                        <div class="road road-6"></div>
+                        <div class="road road-7"></div>
+                        <div class="road road-8"></div>
+                        <div class="road road-9"></div>
+                        <div class="road road-10"></div>
+
+
+                        <!-- SVG Route Line and Stops -->
+                        <svg class="map-svg" viewBox="0 0 1000 550" preserveAspectRatio="none">
+                            <!-- Path will be set by JS -->
+                            <path id="bus-route-path" class="svg-route-line" d="" />
+                            
+                            <!-- Stops will be set by JS -->
+                            <g id="stop-dots-group"></g>
+
+                            <!-- Start/End Markers in SVG -->
+                            <circle id="start-marker" class="svg-map-marker svg-start-marker" r="8"></circle>
+                            <circle id="end-marker" class="svg-map-marker svg-end-marker" r="8"></circle>
+
+                            <!-- Bus Icon in SVG -->
+                            <g id="bus-icon-svg" class="svg-bus-icon">
+                                <path transform="scale(1.3)" d="M18.9 7.32h-1.4V5.51C17.5 4.12 16.38 3 15 3H9c-1.38 0-2.5 1.12-2.5 2.51v1.81H5.1c-1.05 0-1.9.85-1.9 1.9v8.28c0 .65.33 1.21.84 1.53.51.32 1.12.36 1.67.12.12-.05.24-.12.35-.2l1.68-1.12c.4-.27.88-.43 1.38-.43h5.96c.5 0 .98.16 1.38.43l1.68 1.12c.11.08.23.15.35.2.55.24 1.16.2 1.67-.12.51-.32.84-.88.84-1.53V9.22c0-1.05-.85-1.9-1.9-1.9Zm-9.9-1.81c0-.83.67-1.5 1.5-1.5H15c.83 0 1.5.67 1.5 1.5v1.81H9V5.51ZM6 13.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5S6.83 13.5 6 13.5Zm12 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5S18.83 13.5 18 13.5Z" />
+                            </g>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+        `;
+        
+        const contactPage = `
+            <div class="bg-white rounded-lg shadow-xl overflow-hidden fade-in-on-scroll">
+                <div class="grid grid-cols-1 md:grid-cols-2">
+                    <div class="p-8 md:p-10">
+                        <h1 class="text-3xl font-bold text-gray-800 mb-4">Contact Us</h1>
+                        <p class="text-lg text-gray-600 mb-6">
+                            Have a question, a problem, or some feedback? We're here to help. 
+                            Please use the form to send us a message, and our team will get back to you as soon as possible.
+                        </p>
+                        <div class="space-y-4">
+                            <div class="flex items-center">
+                                <ion-icon name="call-outline" class="text-2xl text-indigo-600 mr-3"></ion-icon>
+                                <span>+91 98000 00000</span>
+                            </div>
+                            <div class="flex items-center">
+                                <ion-icon name="mail-outline" class="text-2xl text-indigo-600 mr-3"></ion-icon>
+                                <span>partner@trackmybus.in</span>
+                            </div>
+                            <div class="flex items-center">
+                                <ion-icon name="location-outline" class="text-2xl text-indigo-600 mr-3"></ion-icon>
+                                <span>123 Tech Park, Bangalore, Karnataka</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-gray-50 p-8 md:p-10">
+                        <h2 class="text-2xl font-semibold text-gray-800 mb-6">Send us a Message</h2>
+                        <form action="#" method="POST" onsubmit="event.preventDefault(); openMessageModal('Message Sent', 'Thank you for contacting us! We will get back to you shortly.'); this.reset();">
+                            <div class="space-y-4">
+                                <div>
+                                    <label for="name" class="block text-sm font-medium text-gray-700">Full Name</label>
+                                    <input type="text" id="name" class="mt-1 w-full p-3 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500" placeholder="Your Name" required>
+                                </div>
+                                <div>
+                                    <label for="email" class="block text-sm font-medium text-gray-700">Email</label>
+                                    <input type="email" id="email" class="mt-1 w-full p-3 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500" placeholder="you@example.com" required>
+                                </div>
+                                <div>
+                                    <label for="subject" class="block text-sm font-medium text-gray-700">Subject</label>
+                                    <input type="text" id="subject" class="mt-1 w-full p-3 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500" placeholder="Reason for contacting">
+                                </div>
+                                <div>
+                                    <label for="message" class="block text-sm font-medium text-gray-700">Message</label>
+                                    <textarea id="message" rows="4" class="mt-1 w-full p-3 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500" placeholder="Your message..." required></textarea>
+                                </div>
+                                <div>
+                                    <button type="submit" class="w-full bg-indigo-600 text-white font-bold py-3 px-4 rounded-lg shadow-lg hover:bg-indigo-700 transition duration-300 text-lg">
+                                        Send Message
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        `;
+
+        // --- NEW: Reviews Page Template (MODIFIED for Light Theme) ---
+        const reviewsPage = `
+            <div class="bg-white rounded-lg shadow-xl overflow-hidden p-6 md:p-10 fade-in-on-scroll">
+                <span class="inline-block bg-indigo-100 text-indigo-700 text-sm font-semibold px-4 py-1 rounded-full mb-4">Customer Stories</span>
+                <h1 class="text-4xl md:text-5xl font-bold text-gray-800 mb-4">Real User Impact</h1>
+                <p class="text-xl text-gray-600 max-w-3xl mb-12">
+                    Discover how Track Your Bus has transformed commutes for drivers and passengers alike. Read their stories!
+                </p>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                    ${reviewsData.map((review, index) => `
+                        <div class="bg-white p-6 rounded-lg shadow-lg border border-gray-200 flex flex-col fade-in-on-scroll" style="animation-delay: ${index * 100}ms">
+                            <div class="flex items-center mb-4">
+                                <img src="${review.image}" alt="${review.name}" class="w-12 h-12 rounded-full mr-4 border-2 border-indigo-400" onerror="this.src='https://placehold.co/100x100/e2e8f0/4a5568?text=${review.name.charAt(0)}'">
+                                <div>
+                                    <h3 class="text-lg font-semibold text-gray-900">${review.name}</h3>
+                                    <p class="text-indigo-600 text-sm">${review.role}</p>
+                                </div>
+                            </div>
+                            <p class="text-gray-700 text-base">
+                                ${review.review}
+                            </p>
+                        </div>
+                    `).join('')}
+                </div>
+
+                <!-- NEW: Share Your Review Section -->
+                <div class="mt-16 pt-12 border-t border-gray-200">
+                    <h2 class="text-3xl font-bold text-gray-800 mb-4">Share Your Experience</h2>
+                    <p class="text-lg text-gray-600 mb-8 max-w-2xl">
+                        Had a great experience? We'd love to hear from you. Your feedback helps us and other passengers.
+                    </p>
+                    <form action="#" method="POST" class="max-w-2xl" onsubmit="event.preventDefault(); openMessageModal('Review Submitted', 'Thank you for your feedback! We appreciate you helping our community.'); this.reset();">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                            <div>
+                                <label for="review-name" class="block text-sm font-medium text-gray-700">Your Name</label>
+                                <input type="text" id="review-name" class="mt-1 w-full p-3 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500" placeholder="e.g., Priya S." required>
+                            </div>
+                            <div>
+                                <label for="review-role" class="block text-sm font-medium text-gray-700">I am a...</label>
+                                <select id="review-role" class="mt-1 w-full p-3 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500" required>
+                                    <option value="">Select your role</option>
+                                    <option value="Passenger">Passenger</option>
+                                    <option value="Driver">Driver</option>
+                                    <option value="Shopkeeper">Shopkeeper</option>
+                                    <option value="Student">Student</option>
+                                    <option value="Other">Other</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="mb-6">
+                            <label for="review-message" class="block text-sm font-medium text-gray-700">Your Review</label>
+                            <textarea id="review-message" rows="5" class="mt-1 w-full p-3 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500" placeholder="Tell us your story..." required></textarea>
+                        </div>
+                        <div>
+                            <button type="submit" class="w-full md:w-auto bg-indigo-600 text-white font-bold py-3 px-8 rounded-lg shadow-lg hover:bg-indigo-700 transition duration-300 text-lg">
+                                Submit Review
+                            </button>
+                        </div>
+                    </form>
+                </div>
+                <!-- End of New Section -->
+            </div>
+        `;
+
+        // --- Page Navigation Logic ---
+        const content = document.getElementById('content');
+        const navLinks = document.querySelectorAll('.nav-link');
+
+        // --- NEW: Mobile Menu Toggle ---
+        function toggleMobileMenu() {
+            const menu = document.getElementById('mobile-menu');
+            const icon = document.getElementById('mobile-menu-button').querySelector('ion-icon');
+            
+            if (menu.classList.contains('open')) {
+                menu.classList.remove('open');
+                icon.setAttribute('name', 'menu-outline');
+            } else {
+                menu.classList.add('open');
+                icon.setAttribute('name', 'close-outline');
+            }
+        }
+        // --- End New Function ---
+
+
+        /**
+         * --- Sets up the IntersectionObserver for scroll animations ---
+         */
+        function setupScrollObserver() {
+            const targets = document.querySelectorAll('.fade-in-on-scroll');
+            if (targets.length === 0) return; 
+
+            const options = {
+                root: null, 
+                rootMargin: '0px',
+                threshold: 0.1 
+            };
+
+            const observer = new IntersectionObserver((entries, observer) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add('is-visible');
+                        observer.unobserve(entry.target); 
+                    }
+                });
+            }, options);
+
+            targets.forEach(target => {
+                observer.observe(target);
+            });
+        }
+
+        // Function to build the bus cards
+        function renderBusCards(routesToShow) {
+            const container = document.getElementById('bus-card-container');
+            if (!container) return; 
+
+            let title = document.getElementById('tracker-page-title');
+            
+            if (routesToShow.length === 0) {
+                if(title) title.textContent = "No Routes Found";
+                container.innerHTML = `
+                    <div class="col-span-1 md:col-span-2 lg:col-span-3 text-center bg-white p-10 rounded-lg shadow-lg border">
+                        <h2 class="text-2xl font-semibold text-gray-700 mb-3">No buses match your search.</h2>
+                        <p class="text-gray-500 mb-6">Please try a different starting point or destination.</p>
+                        <button onclick="loadPage('home')" class="bg-indigo-600 text-white font-medium py-2 px-6 rounded-lg hover:bg-indigo-700">
+                            Back to Search
+                        </button>
+                    </div>
+                `;
+                return;
+            }
+
+            if (title) {
+                if (routesToShow.length < busRoutes.length) {
+                    title.textContent = "Your Search Results";
+                } else {
+                    title.textContent = "All Bus Routes";
+                }
+            }
+
+            container.innerHTML = routesToShow.map(bus => `
+                <div class="bg-white rounded-lg shadow-lg p-5 border border-gray-200 flex flex-col justify-between fade-in-on-scroll">
+                    <div>
+                        <div class="flex justify-between items-center mb-2">
+                            <h2 class="text-2xl font-semibold text-indigo-600">${bus.routeName}</h2>
+                            <span class="flex items-center text-sm font-medium ${bus.status === 'Online' ? 'text-indigo-600' : 'text-gray-500'}">
+                                <span class="w-3 h-3 ${bus.status === 'Online' ? 'bg-indigo-600' : 'bg-gray-500'} rounded-full mr-2"></span>
+                                ${bus.status}
+                            </span>
+                        </div>
+                        <p class="text-gray-600 mb-1"><strong>Stops:</strong> ${bus.stops.join(', ')}</p>
+                        <p class="text-gray-600"><strong>Next Bus:</strong> ${bus.schedule.split('.')[0]}</p>
+                    </div>
+                    <div class="flex space-x-3 mt-4">
+                        <!-- MODIFIED: Changed onclick to call new function -->
+                        <button onclick="showBusDetails('${bus.routeId}')" class="flex-1 bg-gray-100 text-gray-700 font-medium py-2 px-4 rounded-lg hover:bg-gray-200 border border-gray-300">
+                            View Details
+                        </button>
+                        <button 
+                            onclick="showTrackerMap('${bus.routeId}')" 
+                            class="flex-1 text-white font-medium py-2 px-4 rounded-lg ${bus.status === 'Online' ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-gray-400 cursor-not-allowed'}"
+                            ${bus.status === 'Offline' ? 'disabled' : ''}
+                        >
+                            Track Live
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        // Function to load a page
+        function loadPage(pageName, data = null) {
+            if (window.trackerInterval) {
+                clearInterval(window.trackerInterval);
+            }
+            if (window.speechSynthesis) {
+                window.speechSynthesis.cancel();
+            }
+
+            switch (pageName) {
+                case 'home':
+                    content.innerHTML = homePage;
+                    break;
+                case 'info':
+                    content.innerHTML = infoPage;
+                    break;
+                case 'tracker':
+                    content.innerHTML = trackerPage; 
+                    const routesToShow = data ? data : busRoutes; 
+                    renderBusCards(routesToShow); 
+                    break;
+                case 'contact':
+                    content.innerHTML = contactPage;
+                    break;
+                // --- NEW: Added Reviews Page ---
+                case 'reviews':
+                    content.innerHTML = reviewsPage;
+                    break;
+                default:
+                    content.innerHTML = homePage;
+            }
+
+            // --- Active Nav Link Logic ---
+            document.querySelectorAll('.nav-link').forEach(link => {
+                link.classList.remove('active-link');
+                if (link.dataset.page === pageName) {
+                    link.classList.add('active-link');
+                }
+            });
+            const logoLink = document.querySelector('a.nav-link[data-page="home"]');
+            if (pageName === 'home') {
+                logoLink.classList.add('active-link');
+            } else {
+                logoLink.classList.remove('active-link');
+            }
+
+            // NEW: Close mobile menu on page load
+            const mobileMenu = document.getElementById('mobile-menu');
+            if (mobileMenu.classList.contains('open')) {
+                toggleMobileMenu();
+            }
+
+            setupScrollObserver();
+        }
+
+        // Add click event listeners to nav links
+        navLinks.forEach(link => {
+            link.addEventListener('click', (e) => {
+                e.preventDefault(); 
+                const page = e.target.closest('.nav-link').dataset.page;
+                loadPage(page); 
+            });
+        });
+
+        // Load the home page by default
+        loadPage('home');
+
+
+        // --- NEW: Function to show details for a specific bus ---
+        function showBusDetails(routeId) {
+            // 1. Load the 'info' page
+            loadPage('info');
+
+            // 2. Wait for the page to render, then scroll to the element
+            setTimeout(() => {
+                const busCard = document.getElementById(`bus-card-${routeId}`);
+                if (busCard) {
+                    // 3. Scroll to the card
+                    busCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    
+                    // 4. Add a temporary highlight effect
+                    busCard.classList.add('highlight-scroll');
+                    setTimeout(() => {
+                        busCard.classList.remove('highlight-scroll');
+                    }, 1500); // Remove highlight after 1.5s
+                }
+            }, 100); // Small delay to ensure DOM is updated
+        }
+
+
+        // --- Functions to switch between Tracker views ---
+        
+        let currentBusId = null;
+        let currentJourneyIndex = 0;
+
+        function showTrackerMap(routeId, journeyIndex = 0) {
+            currentBusId = routeId;
+            currentJourneyIndex = journeyIndex;
+
+            document.getElementById('route-list-view').classList.add('hidden');
+            document.getElementById('live-map-view').classList.remove('hidden');
+            
+            const bus = busRoutes.find(b => b.routeId === routeId);
+            if (bus) {
+                document.getElementById('live-map-title').textContent = `Tracking: ${bus.routeName}`;
+            }
+            
+            setTimeout(() => {
+                startMockTracker(currentBusId, currentJourneyIndex);
+            }, 0); 
+        }
+
+        function showRouteList() {
+            document.getElementById('live-map-view').classList.add('hidden');
+            document.getElementById('route-list-view').classList.remove('hidden');
+            if (window.trackerInterval) {
+                clearInterval(window.trackerInterval);
+            }
+        }
+
+        // --- Mock Tracker Logic ---
+        
+        // --- NEW: Path Database ---
+        const pathDatabase = {
+            'routeA': { // Z-shape
+                path: "M 200 100 L 200 300 L 750 250 L 750 500",
+                segments: [
+                    { length: 200, p0: {x: 200, y: 100}, p1: {x: 200, y: 300} },
+                    { length: 552.27, p0: {x: 200, y: 300}, p1: {x: 750, y: 250} },
+                    { length: 250, p0: {x: 750, y: 250}, p1: {x: 750, y: 500} }
+                ],
+                totalLength: 1002.27,
+                stops: [
+                    { cx: 200, cy: 200, name: "Shivpur" },
+                    { cx: 475, cy: 275, name: "Market" },
+                    { cx: 750, cy: 375, name: "Junction" }
+                ],
+                stopDistances: [100, 200 + 276.1, 200 + 552.27 + 125]
+            },
+            'routeB': { // L-shape (RETURN)
+                path: "M 750 500 L 200 500 L 200 100", // Start at Z's end
+                segments: [
+                    { length: 550, p0: {x: 750, y: 500}, p1: {x: 200, y: 500} },
+                    { length: 400, p0: {x: 200, y: 500}, p1: {x: 200, y: 100} }
+                ],
+                totalLength: 950,
+                stops: [
+                    { cx: 475, cy: 500, name: "Nadi Kinara" },
+                    { cx: 200, cy: 250, name: "Rampur" }
+                ],
+                stopDistances: [275, 550 + 200]
+            },
+            'routeC': { // U-shape
+                path: "M 100 400 L 100 100 L 900 100 L 900 400",
+                segments: [
+                    { length: 300, p0: {x: 100, y: 400}, p1: {x: 100, y: 100} },
+                    { length: 800, p0: {x: 100, y: 100}, p1: {x: 900, y: 100} },
+                    { length: 300, p0: {x: 900, y: 100}, p1: {x: 900, y: 400} }
+                ],
+                totalLength: 1400,
+                stops: [
+                    { cx: 100, cy: 250, name: "Hospital" },
+                    { cx: 500, cy: 100, name: "Bus Stand" },
+                    { cx: 900, cy: 250, name: "Crossroads" }
+                ],
+                stopDistances: [150, 300 + 400, 300 + 800 + 150]
+            }
+        };
+        // --- End Path Database ---
+
+
+        // This function runs once to update the UI immediately
+        function updateTrackerUI(bus, pathData, position, direction) {
+            const speedEl = document.getElementById('speed');
+            const etaEl = document.getElementById('eta');
+            const nextStopEl = document.getElementById('next-stop');
+            const nextStopLabelEl = document.getElementById('next-stop-label');
+            const statusEl = document.getElementById('status');
+            const statusLabelEl = document.getElementById('status-label');
+            const etaLabelEl = document.getElementById('eta-label');
+
+            if (!speedEl) return; 
+
+            let randomEvent = Math.random() * 100; 
+            let currentTraffic = "None";
+            let currentDelay = "0 min";
+            let currentSpeed = 30 + Math.floor(Math.random() * 10);
+
+            if (randomEvent > 97) { // 3% chance
+                currentTraffic = "Heavy Traffic";
+                currentDelay = "15+ min";
+                statusEl.textContent = "Delayed";
+                statusEl.className = "text-3xl font-bold text-red-500";
+                currentSpeed = 10 + Math.floor(Math.random() * 5);
+            } else if (randomEvent > 90) { // 7% chance
+                currentTraffic = "Medium Traffic";
+                currentDelay = "5-10 min";
+                statusEl.textContent = "Delayed";
+                statusEl.className = "text-3xl font-bold text-yellow-500";
+                currentSpeed = 20 + Math.floor(Math.random() * 5);
+            } else { // 90% chance
+                currentTraffic = "Light Traffic";
+                currentDelay = "0 min";
+                statusEl.textContent = "On Time";
+                statusEl.className = "text-3xl font-bold text-green-500";
+            }
+            
+            statusLabelEl.textContent = currentTraffic;
+            etaLabelEl.textContent = (currentDelay !== "0 min") ? `minutes (${currentDelay})` : "minutes";
+            speedEl.textContent = currentSpeed;
+            etaEl.textContent = 5 + Math.floor(Math.random() * 5); 
+
+            
+            // --- NEXT STOP LOGIC based on distance ---
+            let stopName = (direction === 1) ? "Destination" : "Start Point";
+            let currentPos = position; // Position is 0 to totalLength
+            
+            if (direction === 1) {
+                for (let i = 0; i < pathData.stopDistances.length; i++) {
+                    if (currentPos < pathData.stopDistances[i]) {
+                        stopName = pathData.stops[i].name;
+                        break;
+                    }
+                }
+            } else { // direction === -1
+                // When going backward, find the last stop we've passed
+                let reversedStops = [...pathData.stops].reverse();
+                let reversedDists = [...pathData.stopDistances].reverse().map(d => pathData.totalLength - d);
+                
+                for (let i = 0; i < reversedDists.length; i++) {
+                    if (currentPos > reversedDists[i]) { // currentPos is decreasing from totalLength
+                        stopName = (i > 0) ? reversedStops[i-1].name : "Start Point";
+                        break;
+                    }
+                }
+                // Handle edge case where we are before the first stop (going backward)
+                if (position > reversedDists[0]) stopName = reversedStops[0].name;
+            }
+            
+            const stopParts = stopName.split(' ');
+            nextStopEl.textContent = stopParts[0];
+            nextStopLabelEl.textContent = stopParts.slice(1).join(' ') || '\u00A0';
+        }
+
+        // --- Function to get (x, y) coords from distance ---
+        function getCoordsAtDistance(pathData, distance) {
+            let remainingDist = distance;
+            for (let i = 0; i < pathData.segments.length; i++) {
+                const segment = pathData.segments[i];
+                // Check if the distance is within this segment
+                if (remainingDist <= segment.length || i === pathData.segments.length - 1) {
+                    const t = (segment.length === 0) ? 0 : Math.max(0, Math.min(1, remainingDist / segment.length));
+                    return { 
+                        x: segment.p0.x + (segment.p1.x - segment.p0.x) * t, 
+                        y: segment.p0.y + (segment.p1.y - segment.p0.y) * t
+                    };
+                }
+                remainingDist -= segment.length;
+            }
+            return pathData.segments[pathData.segments.length - 1].p1;
+        }
+
+        // --- NEW: Function to draw the new path ---
+        function drawNewPath(pathData, isDeadhead = false) {
+            const pathEl = document.getElementById('bus-route-path');
+            const stopsGroup = document.getElementById('stop-dots-group');
+            const startMarker = document.getElementById('start-marker');
+            const endMarker = document.getElementById('end-marker');
+            
+            if (!pathEl || !stopsGroup || !startMarker || !endMarker) return;
+
+            // Set the new path string
+            pathEl.setAttribute('d', pathData.path);
+            
+            if(isDeadhead) {
+                pathEl.setAttribute('class', 'svg-route-line-deadhead');
+                stopsGroup.innerHTML = ''; // No stops
+            } else {
+                pathEl.setAttribute('class', 'svg-route-line');
+                // Set stops
+                stopsGroup.innerHTML = pathData.stops.map(stop => 
+                    `<circle class="svg-stop-dot" cx="${stop.cx}" cy="${stop.cy}" r="6" onclick="openStopExplorer('${stop.name}')"></circle>`
+                ).join('');
+            }
+
+            // Set markers
+            const startCoords = pathData.segments[0].p0;
+            const endCoords = pathData.segments[pathData.segments.length - 1].p1;
+            
+            startMarker.setAttribute('cx', startCoords.x);
+            startMarker.setAttribute('cy', startCoords.y);
+            endMarker.setAttribute('cx', endCoords.x);
+            endMarker.setAttribute('cy', endCoords.y);
+            
+            startMarker.setAttribute('class', 'svg-map-marker svg-start-marker');
+            endMarker.setAttribute('class', 'svg-map-marker svg-end-marker');
+        }
+
+
+        /**
+         * Main function to start a journey leg
+         * @param {string} routeId - The ID of the bus (e.g., "R01")
+         * @param {number} journeyIndex - The index of the route in the bus.journey array
+         */
+        function startMockTracker(routeId, journeyIndex = 0) {
+            const bus = busRoutes.find(b => b.routeId === routeId);
+            if (!bus) {
+                console.error("Bus not found!");
+                return;
+            }
+
+            // 1. Get the current path data
+            const pathKey = bus.journey[journeyIndex];
+            const pathData = pathDatabase[pathKey];
+
+            // 2. Run the animation for this path
+            runPathAnimation(bus, pathData, (direction) => {
+                // 3. When animation is complete, start the next leg
+                const nextJourneyIndex = (journeyIndex + 1) % bus.journey.length;
+                startMockTracker(routeId, nextJourneyIndex); // Start next leg
+            });
+        }
+
+
+        /**
+         * This function runs the animation loop for a single given path.
+         * @param {object} bus - The bus object
+         * @param {object} pathData - The path object (from pathDatabase)
+         * @param {function} onComplete - The callback function to run when the path is finished
+         */
+        function runPathAnimation(bus, pathData, onComplete) {
+            
+            const busIcon = document.getElementById('bus-icon-svg');
+            const startMarker = document.getElementById('start-marker');
+            const endMarker = document.getElementById('end-marker');
+            const statusEl = document.getElementById('status');
+            const speedEl = document.getElementById('speed');
+
+            if (!busIcon) {
+                console.error("SVG elements not found.");
+                return;
+            }
+            
+            drawNewPath(pathData, false); // Draw the path
+            
+            let position = 0; 
+            let direction = 1; // 1 = forward, -1 = backward
+            let isPaused = false;
+            let pauseCounter = 0;
+
+            if (window.trackerInterval) {
+                clearInterval(window.trackerInterval);
+            }
+
+            const startCoords = getCoordsAtDistance(pathData, 0);
+            busIcon.setAttribute('transform', `translate(${startCoords.x}, ${startCoords.y}) translate(-12, -12)`);
+            updateTrackerUI(bus, pathData, position, direction);
+            
+            startMarker.setAttribute('class', 'svg-map-marker svg-start-marker'); // Red
+            endMarker.setAttribute('class', 'svg-map-marker svg-end-marker'); // Green
+
+            window.trackerInterval = setInterval(() => {
+                
+                if (isPaused) {
+                    pauseCounter++;
+                    if (pauseCounter > 60) { // 60 * 50ms = 3 seconds
+                        isPaused = false;
+                        pauseCounter = 0;
+                        closeModal('message-modal');
+                        clearInterval(window.trackerInterval); // Stop this loop
+                        onComplete(); // Call the callback to start the next action
+                        return; 
+                    } else {
+                        return; 
+                    }
+                }
+
+                // --- MOVEMENT LOGIC ---
+                position += 1.5; // 1.5 units per 50ms = 30 units per sec
+                
+                // --- CURVE LOGIC ---
+                const clampedPos = Math.max(0, Math.min(pathData.totalLength, position));
+                const prevClampedPos = Math.max(0, Math.min(pathData.totalLength, clampedPos - 1)); 
+
+                const point = getCoordsAtDistance(pathData, clampedPos);
+                const prevPoint = getCoordsAtDistance(pathData, prevClampedPos);
+                
+                let angle = Math.atan2(point.y - prevPoint.y, point.x - prevPoint.x) * 180 / Math.PI;
+                
+                busIcon.setAttribute('transform', `translate(${point.x}, ${point.y}) rotate(${angle}) translate(-12, -12)`);
+                // --- END CURVE LOGIC ---
+
+                // Only update the data panels if not paused
+                if (!isPaused && (Math.floor(position % 20) === 0) ) { 
+                    updateTrackerUI(bus, pathData, position, direction);
+                }
+
+                // --- ARRIVAL LOGIC ---
+                if (position >= pathData.totalLength) { 
+                    isPaused = true;
+                    const endCoords = getCoordsAtDistance(pathData, pathData.totalLength);
+                    busIcon.setAttribute('transform', `translate(${endCoords.x}, ${endCoords.y}) rotate(${angle}) translate(-12, -12)`); // Snap to end
+
+                    statusEl.textContent = "Arrived";
+                    statusEl.className = "text-3xl font-bold text-blue-600";
+                    speedEl.textContent = "0";
+                    updateTrackerUI(bus, pathData, position, direction); // Final update
+                    openMessageModal("Bus Arrived", `The bus has arrived. Loading next route...`);
+                }
+
+            }, 50); // Smoother 50ms interval
+        }
+
+        // --- Search Function ---
+        function findBus() {
+            const from = document.getElementById('from-stop').value;
+            const to = document.getElementById('to-stop').value;
+
+            if (from === "Select Starting Point" || to === "Select Ending Point") {
+                openMessageModal("Search Error", "Please select a valid starting point and ending point.");
+                return;
+            }
+
+            if (from === to) {
+                openMessageModal("Search Error", "Starting and ending points cannot be the same.");
+                return;
+            }
+
+            const filteredRoutes = busRoutes.filter(bus => {
+                const fromIndex = bus.stops.indexOf(from);
+                const toIndex = bus.stops.indexOf(to);
+                
+                return fromIndex !== -1 && toIndex !== -1 && fromIndex < toIndex;
+            });
+
+            loadPage('tracker', filteredRoutes);
+        }
+
+        // --- API FUNCTIONS (SIMULATED) ---
+        
+        let currentAssistantContext = {};
+        let chatHistory = [];
+
+        // --- Modal Control ---
+        function openModal(modalId, text = 'Loading...') {
+            const modal = document.getElementById(modalId);
+            if (!modal) {
+                console.error("Modal not found:", modalId);
+                return;
+            }
+
+            if (modalId === 'loading-modal') {
+                const modalText = document.getElementById('loading-modal-text');
+                if (modalText) {
+                    modalText.innerText = text;
+                }
+            }
+            modal.classList.remove('hidden');
+        }
+
+
+        function closeModal(modalId) {
+            const modal = document.getElementById(modalId);
+            if (modal) {
+                modal.classList.add('hidden');
+            }
+            
+            if (modalId === 'loading-modal') {
+                if (window.speechSynthesis) {
+                    window.speechSynthesis.cancel();
+                }
+            }
+        }
+        
+        function openMessageModal(title, message) {
+            document.getElementById('message-modal-title').textContent = title;
+            document.getElementById('message-modal-text').textContent = message;
+            openModal('message-modal');
+        }
+
+        /**
+         * Feature 1: Route Assistant (SIMULATED)
+         */
+        function openRouteAssistant(routeId) {
+            const bus = busRoutes.find(b => b.routeId === routeId);
+            if (!bus) return;
+            
+            chatHistory = []; 
+            
+            const chatLog = document.getElementById('chat-log');
+            chatLog.innerHTML = `<div class="chat-message model rounded-lg p-3">
+                                    <p>Hello! I'm the assistant for the <strong>${bus.routeName}</strong> route. How can I help you today?</p>
+                                 </div>`;
+            
+            document.getElementById('chat-input').value = "";
+            
+            const sendBtn = document.getElementById('chat-send-btn');
+            sendBtn.onclick = handleSendAssistantMessage;
+            sendBtn.disabled = false;
+
+            document.getElementById('chat-input').onkeydown = (e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    handleSendAssistantMessage();
+                }
+            };
+            
+            openModal('assistant-modal');
+        }
+
+        /**
+         * Handles sending a chat message (SIMULATED)
+         */
+        async function handleSendAssistantMessage() {
+            const input = document.getElementById('chat-input');
+            const sendBtn = document.getElementById('chat-send-btn');
+            const userQuery = input.value.trim();
+            if (!userQuery) return;
+
+            sendBtn.disabled = true;
+
+            const chatLog = document.getElementById('chat-log');
+            chatLog.innerHTML += `<div class="chat-message user rounded-lg p-3">
+                                    <p>${userQuery.replace(/\n/g, '<br>')}</p>
+                                  </div>`;
+            chatLog.scrollTop = chatLog.scrollHeight; 
+            input.value = ""; 
+
+            chatHistory.push({ role: "user", parts: [{ text: userQuery }] });
+
+            const loadingMessage = document.createElement('div');
+            loadingMessage.className = "chat-message model rounded-lg p-3";
+            loadingMessage.innerHTML = `<p class="p-1"><span class="spinner" style="width:20px; height:20px; border-width: 2px; display:inline-block; vertical-align: middle;"></span></p>`;
+            chatLog.appendChild(loadingMessage);
+            chatLog.scrollTop = chatLog.scrollHeight;
+
+            // --- MOCK API CALL ---
+            setTimeout(() => {
+                const text = "This is a mock response. In a real app, I would answer your question about '" + userQuery + "' using the route data.";
+                chatHistory.push({ role: "model", parts: [{ text: text }] });
+                loadingMessage.innerHTML = `<p>${text.replace(/\n/g, '<br>')}</p>`;
+                chatLog.scrollTop = chatLog.scrollHeight;
+                sendBtn.disabled = false;
+            }, 1000); 
+        }
+
+
+        /**
+         * Feature 2: Text-to-Speech (TTS) (SIMULATED)
+         */
+        async function readScheduleAloud(routeId) {
+            if (!'speechSynthesis' in window) {
+                openMessageModal("TTS Error", "Sorry, your browser doesn't support text-to-speech.");
+                return;
+            }
+
+            if (window.speechSynthesis.speaking) {
+                window.speechSynthesis.cancel();
+                return;
+            }
+
+            const bus = busRoutes.find(b => b.routeId === routeId);
+            if (!bus) return;
+
+            const textToRead = `Here is the schedule for the ${bus.routeName} bus. 
+                                It stops at: ${bus.stops.join(', ')}. 
+                                The schedule is: ${bus.schedule}.`;
+            
+            const utterance = new SpeechSynthesisUtterance(textToRead);
+            utterance.lang = 'en-IN'; // English (India)
+            window.speechSynthesis.speak(utterance);
+        }
+
+        /**
+         * Feature 3: Stop Explorer (SIMULATED)
+         */
+        async function openStopExplorer(stopName) {
+            openModal('stop-explorer-modal');
+            const contentEl = document.getElementById('stop-explorer-content');
+            const titleEl = document.getElementById('stop-explorer-title');
+            
+            titleEl.innerText = `✨ Exploring: ${stopName}`;
+            contentEl.innerHTML = `<div class="flex flex-col items-center p-6">
+                                    <div class="spinner"></div>
+                                    <p class="mt-4 text-gray-600">Looking for information about ${stopName}...</p>
+                                   </div>`;
+            
+            // --- MOCK API CALL ---
+            setTimeout(() => {
+                const text = `This is a mock description for D <strong>${stopName}</strong>. This is where a real, web-sourced summary would appear, describing local points of interest.`;
+                const sourcesHtml = `<h4 class="font-semibold mt-4 mb-2 text-gray-700">Mock Sources:</h4>
+                                     <ul class="list-disc list-inside text-sm space-y-1">
+                                       <li><a href="#" target="_blank" class="text-indigo-600 hover:underline">www.mock-source-one.com</a></li>
+                                       <li><a href="#" target="_blank" class="text-indigo-600 hover:underline">www.fake-wikipedia-page.org</a></li>
+                                     </ul>`;
+                
+                contentEl.innerHTML = `<p class-="text-gray-700">${text.replace(/\n/g, '<br>')}</p>${sourcesHtml}`;
+
+            }, 1500); 
+        }
+        
+    </script>
+
+</body>
+
+</html>
